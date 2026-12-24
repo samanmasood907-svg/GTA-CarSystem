@@ -9,22 +9,17 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Get ScriptHookV SDK
-      shell: cmd
       run: |
-        set GH=https://github.com
-        set U1=crosire
-        set R1=scripthookvdotnet
-        git clone --depth 1 %GH%/%U1%/%R1%.git shvdn
-        mkdir inc
-        mkdir lib
-        copy /Y shvdn\sdk\inc\* inc\
-        copy /Y shvdn\sdk\lib\* lib\
+        $gh = "https://github.com"
+        git clone --depth 1 "$gh/crosire/scripthookvdotnet.git" shvdn
+        New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
+        Get-ChildItem -Path shvdn -Recurse -Include *.h | Copy-Item -Destination inc\ -Force
+        Get-ChildItem -Path shvdn -Recurse -Include *.lib | Copy-Item -Destination lib\ -Force
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
 
     - name: Compile ASI
-      shell: cmd
       run: |
         cl /LD /EHsc /O2 /I . script.cpp /link /LIBPATH:lib ScriptHookV.lib user32.lib /OUT:CarSystem.asi
 
