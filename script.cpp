@@ -14,6 +14,20 @@ void SafeAddTextComponent(const char* text) {
     nativeCall();
 }
 
+void SafeDrawRect(float x, float y, float w, float h, int r, int g, int b, int a) {
+    nativeInit(0x3A618A217E5154F0);
+    nativePush(x);
+    nativePush(y);
+    nativePush(w);
+    nativePush(h);
+    nativePush(r);
+    nativePush(g);
+    nativePush(b);
+    nativePush(a);
+    nativePush(0);
+    nativeCall();
+}
+
 void SafeDrawSprite(const char* dict, const char* name, float x, float y, float w, float h, float rot, int r, int g, int b, int a) {
     nativeInit(0xE7FFAE5EBF23D890);
     nativePush(dict);
@@ -42,6 +56,32 @@ float SafeGetModelMaxSpeed(Hash model) {
     nativeInit(0xF417C2502FFFED43);
     nativePush(model);
     return *reinterpret_cast<float*>(nativeCall());
+}
+
+const char* SafeGetPlateText(Vehicle veh) {
+    nativeInit(0x7CE1CCB9B293020E);
+    nativePush(veh);
+    return *reinterpret_cast<const char**>(nativeCall());
+}
+
+Vehicle SafeCreateVehicle(Hash model, float x, float y, float z, float heading) {
+    nativeInit(0xAF35D0D2583051B0);
+    nativePush(model);
+    nativePush(x);
+    nativePush(y);
+    nativePush(z);
+    nativePush(heading);
+    nativePush(1);
+    nativePush(0);
+    nativePush(0);
+    return *reinterpret_cast<Vehicle*>(nativeCall());
+}
+
+void SafeSetVehicleOnGround(Vehicle veh) {
+    nativeInit(0x49733E92263139D1);
+    nativePush(veh);
+    nativePush(5.0f);
+    nativeCall();
 }
 
 struct CarData {
@@ -189,7 +229,7 @@ void DrawHelpText(const char* text) {
 }
 
 void DrawRectCustom(float x, float y, float w, float h, int r, int g, int b, int a) {
-    GRAPHICS::DRAW_RECT(x, y, w, h, r, g, b, a);
+    SafeDrawRect(x, y, w, h, r, g, b, a);
 }
 
 void DrawTextCustom(const char* text, float x, float y, float scale, int r, int g, int b, int a, bool center = false) {
@@ -220,11 +260,12 @@ void ScanOnlineMarketCars() {
             Vector3 vPos = ENTITY::GET_ENTITY_COORDS(veh, true);
             float dist = SYSTEM::VDIST(vPos.x, vPos.y, vPos.z, onlineMarketPos.x, onlineMarketPos.y, onlineMarketPos.z);
             if (dist < 40.0f) {
-                char* plate = VEHICLE::GET_VEHICLE_NUMBER_PLATE_TEXT(veh);
-                std::string plateStr(plate);
+                const char* plate = SafeGetPlateText(veh);
+                std::string plateStr(plate ? plate : "");
                 if (plateStr.find("SALE") != std::string::npos) {
                     Hash model = ENTITY::GET_ENTITY_MODEL(veh);
-                    std::string dispName = VEHICLE::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(model);
+                    const char* dName = VEHICLE::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(model);
+                    std::string dispName(dName ? dName : "CAR");
                     int price = 1500000;
                     try {
                         std::string numPart = plateStr.substr(4);
@@ -253,8 +294,8 @@ Vehicle SpawnCarAtPos(const char* modelName, Vector3 pos, float heading) {
             timeout++;
         }
         if (STREAMING::HAS_MODEL_LOADED(model)) {
-            Vehicle veh = VEHICLE::CREATE_VEHICLE(model, pos.x, pos.y, pos.z, heading, true, false);
-            VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(veh);
+            Vehicle veh = SafeCreateVehicle(model, pos.x, pos.y, pos.z, heading);
+            SafeSetVehicleOnGround(veh);
             STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(model);
             return veh;
         }
