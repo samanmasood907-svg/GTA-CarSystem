@@ -29,6 +29,35 @@ void SafeDrawRect(float x, float y, float w, float h, int r, int g, int b, int a
     nativeCall();
 }
 
+void SafeDrawMarker(int type, float x, float y, float z, float scaleX, float scaleY, float scaleZ, int r, int g, int b, int a) {
+    nativeInit(0x28477EC23D892089);
+    nativePush(type);
+    nativePush(x);
+    nativePush(y);
+    nativePush(z);
+    nativePush(0.0f);
+    nativePush(0.0f);
+    nativePush(0.0f);
+    nativePush(0.0f);
+    nativePush(0.0f);
+    nativePush(0.0f);
+    nativePush(scaleX);
+    nativePush(scaleY);
+    nativePush(scaleZ);
+    nativePush(r);
+    nativePush(g);
+    nativePush(b);
+    nativePush(a);
+    nativePush(0);
+    nativePush(1);
+    nativePush(2);
+    nativePush(0);
+    nativePush(0);
+    nativePush(0);
+    nativePush(0);
+    nativeCall();
+}
+
 bool SafeIsEntityDead(Entity ent) {
     nativeInit(0x5F9532F3B5CC2551);
     nativePush(ent);
@@ -47,6 +76,24 @@ void SafeSetVehicleOnGround(Vehicle veh) {
     nativePush(veh);
     nativePush(5.0f);
     nativeCall();
+}
+
+float SafeGetModelMaxSpeed(Hash model) {
+    nativeInit(0x53AF99BAA671CA47);
+    nativePush(model);
+    return *reinterpret_cast<float*>(nativeCall());
+}
+
+float SafeGetModelAcceleration(Hash model) {
+    nativeInit(0x8C044C5C84505B6A);
+    nativePush(model);
+    return *reinterpret_cast<float*>(nativeCall());
+}
+
+float SafeGetModelMaxBraking(Hash model) {
+    nativeInit(0xDC53FD41B4ED944C);
+    nativePush(model);
+    return *reinterpret_cast<float*>(nativeCall());
 }
 
 void SyncEntityOverNetwork(Entity ent) {
@@ -68,11 +115,6 @@ void RequestControlOfEntity(Entity ent) {
         WAIT(10);
         tries++;
     }
-}
-float SafeGetModelMaxSpeed(Hash model) {
-    nativeInit(0x53AF99BAA671CA47);
-    nativePush(model);
-    return *reinterpret_cast<float*>(nativeCall());
 }
 // ==================== DATA STRUCTURES ====================
 struct CarData {
@@ -112,6 +154,7 @@ struct OwnedCar {
     std::string modelName;
     std::string displayName;
     int purchasePrice;
+    int listedPrice;
     bool isListedForSale;
     CarMods mods;
 };
@@ -239,9 +282,11 @@ bool hasAutoRelistedOnJoin = false;
 
 Vehicle previewVeh = 0;
 std::string lastPreviewModel = "";
+Hash pendingPreviewModelHash = 0;
 int activeParkingIdx = 0;
 int selectedCategory = 0;
 std::vector<int> filteredCategoryIndices;
+int customSellPrice = 0;
 
 Vector3 dealershipPos = { -42.7f, -1097.5f, 26.4f };
 Vector3 dealershipPreviewPos = { -44.2f, -1092.2f, 26.4f };
@@ -402,7 +447,7 @@ void SaveOwnedCars() {
         for (const auto& car : myOwnedCars) {
             const CarMods& m = car.mods;
             file << car.modelName << "|" << car.displayName << "|" << car.purchasePrice << "|"
-                 << (car.isListedForSale ? 1 : 0) << "|"
+                 << car.listedPrice << "|" << (car.isListedForSale ? 1 : 0) << "|"
                  << m.primaryColor << "|" << m.secondaryColor << "|" << m.pearlColor << "|"
                  << m.wheelColor << "|" << (m.hasCustomPrimaryRGB ? 1 : 0) << "|"
                  << m.customR1 << "|" << m.customG1 << "|" << m.customB1 << "|"
@@ -436,41 +481,42 @@ void LoadOwnedCars() {
             while (std::getline(ss, item, '|')) {
                 tokens.push_back(item);
             }
-            if (tokens.size() >= 4 && !tokens[0].empty()) {
+            if (tokens.size() >= 5 && !tokens[0].empty()) {
                 try {
                     OwnedCar oc;
                     oc.modelName = tokens[0];
                     oc.displayName = tokens[1];
                     oc.purchasePrice = std::stoi(tokens[2]);
-                    oc.isListedForSale = std::stoi(tokens[3]) != 0;
-                    if (tokens.size() >= 31) {
-                        oc.mods.primaryColor = std::stoi(tokens[4]);
-                        oc.mods.secondaryColor = std::stoi(tokens[5]);
-                        oc.mods.pearlColor = std::stoi(tokens[6]);
-                        oc.mods.wheelColor = std::stoi(tokens[7]);
-                        oc.mods.hasCustomPrimaryRGB = std::stoi(tokens[8]) != 0;
-                        oc.mods.customR1 = std::stoi(tokens[9]);
-                        oc.mods.customG1 = std::stoi(tokens[10]);
-                        oc.mods.customB1 = std::stoi(tokens[11]);
-                        oc.mods.hasCustomSecondaryRGB = std::stoi(tokens[12]) != 0;
-                        oc.mods.customR2 = std::stoi(tokens[13]);
-                        oc.mods.customG2 = std::stoi(tokens[14]);
-                        oc.mods.customB2 = std::stoi(tokens[15]);
-                        oc.mods.windowTint = std::stoi(tokens[16]);
-                        oc.mods.wheelType = std::stoi(tokens[17]);
-                        oc.mods.spoiler = std::stoi(tokens[18]);
-                        oc.mods.frontBumper = std::stoi(tokens[19]);
-                        oc.mods.rearBumper = std::stoi(tokens[20]);
-                        oc.mods.sideSkirt = std::stoi(tokens[21]);
-                        oc.mods.exhaust = std::stoi(tokens[22]);
-                        oc.mods.hood = std::stoi(tokens[23]);
-                        oc.mods.engine = std::stoi(tokens[24]);
-                        oc.mods.brakes = std::stoi(tokens[25]);
-                        oc.mods.transmission = std::stoi(tokens[26]);
-                        oc.mods.suspension = std::stoi(tokens[27]);
-                        oc.mods.armor = std::stoi(tokens[28]);
-                        oc.mods.turbo = std::stoi(tokens[29]) != 0;
-                        oc.mods.xenon = std::stoi(tokens[30]) != 0;
+                    oc.listedPrice = std::stoi(tokens[3]);
+                    oc.isListedForSale = std::stoi(tokens[4]) != 0;
+                    if (tokens.size() >= 32) {
+                        oc.mods.primaryColor = std::stoi(tokens[5]);
+                        oc.mods.secondaryColor = std::stoi(tokens[6]);
+                        oc.mods.pearlColor = std::stoi(tokens[7]);
+                        oc.mods.wheelColor = std::stoi(tokens[8]);
+                        oc.mods.hasCustomPrimaryRGB = std::stoi(tokens[9]) != 0;
+                        oc.mods.customR1 = std::stoi(tokens[10]);
+                        oc.mods.customG1 = std::stoi(tokens[11]);
+                        oc.mods.customB1 = std::stoi(tokens[12]);
+                        oc.mods.hasCustomSecondaryRGB = std::stoi(tokens[13]) != 0;
+                        oc.mods.customR2 = std::stoi(tokens[14]);
+                        oc.mods.customG2 = std::stoi(tokens[15]);
+                        oc.mods.customB2 = std::stoi(tokens[16]);
+                        oc.mods.windowTint = std::stoi(tokens[17]);
+                        oc.mods.wheelType = std::stoi(tokens[18]);
+                        oc.mods.spoiler = std::stoi(tokens[19]);
+                        oc.mods.frontBumper = std::stoi(tokens[20]);
+                        oc.mods.rearBumper = std::stoi(tokens[21]);
+                        oc.mods.sideSkirt = std::stoi(tokens[22]);
+                        oc.mods.exhaust = std::stoi(tokens[23]);
+                        oc.mods.hood = std::stoi(tokens[24]);
+                        oc.mods.engine = std::stoi(tokens[25]);
+                        oc.mods.brakes = std::stoi(tokens[26]);
+                        oc.mods.transmission = std::stoi(tokens[27]);
+                        oc.mods.suspension = std::stoi(tokens[28]);
+                        oc.mods.armor = std::stoi(tokens[29]);
+                        oc.mods.turbo = std::stoi(tokens[30]) != 0;
+                        oc.mods.xenon = std::stoi(tokens[31]) != 0;
                     }
                     myOwnedCars.push_back(oc);
                 } catch (...) {}
@@ -553,6 +599,7 @@ void DeletePreviewVehicle() {
     }
     previewVeh = 0;
     lastPreviewModel = "";
+    pendingPreviewModelHash = 0;
 }
 
 Vehicle SpawnCarClean(const char* modelName, Vector3 pos, float heading, const CarMods& mods, bool clearRadius = true, bool isNetworked = true) {
@@ -592,14 +639,34 @@ void UpdateDealershipPreview(const std::string& modelName) {
         return;
     }
 
-    DeletePreviewVehicle();
-    lastPreviewModel = modelName;
-    CarMods silverDefault;
-    previewVeh = SpawnCarClean(modelName.c_str(), dealershipPreviewPos, 150.0f, silverDefault, true, false);
-    if (ENTITY::DOES_ENTITY_EXIST(previewVeh)) {
-        VEHICLE::SET_VEHICLE_DOORS_LOCKED(previewVeh, 2);
-        ENTITY::FREEZE_ENTITY_POSITION(previewVeh, true);
-        VEHICLE::SET_VEHICLE_LIGHTS(previewVeh, 2);
+    if (modelName != lastPreviewModel) {
+        DeletePreviewVehicle();
+        lastPreviewModel = modelName;
+        pendingPreviewModelHash = GAMEPLAY::GET_HASH_KEY((char*)modelName.c_str());
+        if (STREAMING::IS_MODEL_IN_CDIMAGE(pendingPreviewModelHash) && STREAMING::IS_MODEL_A_VEHICLE(pendingPreviewModelHash)) {
+            STREAMING::REQUEST_MODEL(pendingPreviewModelHash);
+        } else {
+            pendingPreviewModelHash = 0;
+        }
+    }
+
+    if (pendingPreviewModelHash != 0 && !ENTITY::DOES_ENTITY_EXIST(previewVeh)) {
+        if (STREAMING::HAS_MODEL_LOADED(pendingPreviewModelHash)) {
+            previewVeh = VEHICLE::CREATE_VEHICLE(pendingPreviewModelHash, dealershipPreviewPos.x, dealershipPreviewPos.y, dealershipPreviewPos.z + 0.2f, 150.0f, false, true, false);
+            if (ENTITY::DOES_ENTITY_EXIST(previewVeh)) {
+                ENTITY::SET_ENTITY_AS_MISSION_ENTITY(previewVeh, true, true);
+                SafeSetVehicleOnGround(previewVeh);
+                CarMods silverDefault;
+                ApplyVehicleMods(previewVeh, silverDefault);
+                VEHICLE::SET_VEHICLE_DOORS_LOCKED(previewVeh, 2);
+                ENTITY::FREEZE_ENTITY_POSITION(previewVeh, true);
+                ENTITY::SET_ENTITY_INVINCIBLE(previewVeh, true);
+                ENTITY::SET_ENTITY_COLLISION(previewVeh, false, false);
+                VEHICLE::SET_VEHICLE_LIGHTS(previewVeh, 2);
+            }
+            STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(pendingPreviewModelHash);
+            pendingPreviewModelHash = 0;
+        }
     }
 }
 
@@ -637,9 +704,11 @@ MarketDisplaySlot FindFreeOnlineDisplaySlot() {
     return onlineDisplaySlots[0];
 }
 
-void PlaceCarOnOnlineMarket(int ownedIdx, bool isAutoRelist) {
+void PlaceCarOnOnlineMarket(int ownedIdx, int sellPrice, bool isAutoRelist) {
     if (ownedIdx < 0 || ownedIdx >= (int)myOwnedCars.size()) return;
     OwnedCar& carToSell = myOwnedCars[ownedIdx];
+    if (sellPrice <= 0) sellPrice = carToSell.purchasePrice;
+    carToSell.listedPrice = sellPrice;
 
     if (ENTITY::DOES_ENTITY_EXIST(currentActivePersonalVeh)) {
         if (currentActiveCarIdx == ownedIdx) {
@@ -655,11 +724,13 @@ void PlaceCarOnOnlineMarket(int ownedIdx, bool isAutoRelist) {
     MarketDisplaySlot freeSlot = FindFreeOnlineDisplaySlot();
     Vehicle v = SpawnCarClean(carToSell.modelName.c_str(), freeSlot.pos, freeSlot.heading, carToSell.mods, false, true);
     if (ENTITY::DOES_ENTITY_EXIST(v)) {
-        int priceUnits = carToSell.purchasePrice / 10000;
+        int priceUnits = sellPrice / 10000;
+        if (priceUnits <= 0) priceUnits = 1;
         std::string plateCode = "SALE" + std::to_string(priceUnits);
         VEHICLE::SET_VEHICLE_NUMBER_PLATE_TEXT(v, (char*)plateCode.c_str());
         VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 2);
         ENTITY::FREEZE_ENTITY_POSITION(v, true);
+        ENTITY::SET_ENTITY_INVINCIBLE(v, true);
         SyncEntityOverNetwork(v);
 
         for (size_t k = 0; k < myOwnedCars.size(); k++) {
@@ -685,7 +756,8 @@ void CheckAutoRelistOnSessionJoin() {
     hasAutoRelistedOnJoin = true;
     for (int i = 0; i < (int)myOwnedCars.size(); i++) {
         if (myOwnedCars[i].isListedForSale) {
-            PlaceCarOnOnlineMarket(i, true);
+            int p = myOwnedCars[i].listedPrice > 0 ? myOwnedCars[i].listedPrice : myOwnedCars[i].purchasePrice;
+            PlaceCarOnOnlineMarket(i, p, true);
             break;
         }
     }
@@ -697,7 +769,7 @@ void CheckIfMyCarWasSold() {
             const char* plate = SafeGetPlateText(myListedOnlineVeh);
             std::string pStr(plate ? plate : "");
             if (pStr == "SOLD") {
-                int earned = myOwnedCars[myListedCarIndex].purchasePrice;
+                int earned = myOwnedCars[myListedCarIndex].listedPrice > 0 ? myOwnedCars[myListedCarIndex].listedPrice : myOwnedCars[myListedCarIndex].purchasePrice;
                 ModifyPlayerCash(earned);
 
                 RequestControlOfEntity(myListedOnlineVeh);
@@ -748,9 +820,9 @@ void ScanOnlineMarketCars() {
 
                     int speedMPH = (int)(SafeGetModelMaxSpeed(model) * 2.23694f);
                     if (speedMPH <= 0) speedMPH = 135;
-                    int accelPct = (int)(VEHICLE::GET_VEHICLE_MODEL_ACCELERATION(model) * 100.0f);
+                    int accelPct = (int)(SafeGetModelAcceleration(model) * 100.0f);
                     if (accelPct <= 0) accelPct = 65;
-                    int brakePct = (int)(VEHICLE::GET_VEHICLE_MODEL_MAX_BRAKING(model) * 50.0f);
+                    int brakePct = (int)(SafeGetModelMaxBraking(model) * 50.0f);
                     if (brakePct <= 0) brakePct = 60;
 
                     CarMods listedMods;
@@ -817,6 +889,15 @@ bool IsXJumpPressed() {
 bool IsDownArrowPressed() {
     if (!CanPressButton()) return false;
     if (CONTROLS::IS_DISABLED_CONTROL_JUST_PRESSED(0, 173) || CONTROLS::IS_CONTROL_JUST_PRESSED(0, 173)) {
+        RegisterButtonPress();
+        return true;
+    }
+    return false;
+}
+
+bool IsUpArrowPressed() {
+    if (!CanPressButton()) return false;
+    if (CONTROLS::IS_DISABLED_CONTROL_JUST_PRESSED(0, 172) || CONTROLS::IS_CONTROL_JUST_PRESSED(0, 172)) {
         RegisterButtonPress();
         return true;
     }
@@ -901,7 +982,7 @@ void DrawFiveMStyleUI() {
             Hash mHash = GAMEPLAY::GET_HASH_KEY((char*)selCar.modelName.c_str());
             int spd = (int)(SafeGetModelMaxSpeed(mHash) * 2.23694f);
             if (spd <= 0) spd = 140;
-            int acc = (int)(VEHICLE::GET_VEHICLE_MODEL_ACCELERATION(mHash) * 100.0f);
+            int acc = (int)(SafeGetModelAcceleration(mHash) * 100.0f);
             if (acc <= 0) acc = 70;
 
             SafeDrawRect(0.84f, 0.26f, 0.22f, 0.23f, 15, 18, 25, 230);
@@ -920,7 +1001,7 @@ void DrawFiveMStyleUI() {
                     ModifyPlayerCash(-selCar.price);
 
                     CarMods silverFactoryMods;
-                    myOwnedCars.push_back({ selCar.modelName, selCar.name, selCar.price, false, silverFactoryMods });
+                    myOwnedCars.push_back({ selCar.modelName, selCar.name, selCar.price, selCar.price, false, silverFactoryMods });
                     SaveOwnedCars();
 
                     if (ENTITY::DOES_ENTITY_EXIST(currentActivePersonalVeh)) {
@@ -1048,6 +1129,7 @@ void DrawFiveMStyleUI() {
                 currentMenu = MENU_ONLINE_BUY;
             } else if (menuIndex == 1) {
                 menuIndex = 0;
+                customSellPrice = 0;
                 currentMenu = MENU_ONLINE_SELL;
             } else {
                 if (myListedCarIndex >= 0 && myListedCarIndex < (int)myOwnedCars.size()) {
@@ -1109,7 +1191,7 @@ void DrawFiveMStyleUI() {
                     ShowNotification("~y~This is your own listed vehicle! Use Cancel Active Sale to take it back.");
                 } else if (cash >= item.price) {
                     ModifyPlayerCash(-item.price);
-                    myOwnedCars.push_back({ item.modelName, item.displayName, item.price, false, item.mods });
+                    myOwnedCars.push_back({ item.modelName, item.displayName, item.price, item.price, false, item.mods });
                     SaveOwnedCars();
 
                     RequestControlOfEntity(item.vehHandle);
@@ -1139,7 +1221,7 @@ void DrawFiveMStyleUI() {
             }
         }
     }
-    // 5. SELL MY VEHICLES LIST
+    // 5. SELL MY VEHICLES LIST (WITH CUSTOM PRICE ADJUSTMENT LIKE ONE STATE RP)
     else if (currentMenu == MENU_ONLINE_SELL) {
         DrawTextCustom("SELL MY VEHICLES", menuX, 0.455f, 0.40f, 0, 200, 255, 255, true);
         if (myOwnedCars.empty()) {
@@ -1151,23 +1233,37 @@ void DrawFiveMStyleUI() {
         } else {
             int maxItems = (int)myOwnedCars.size();
             if (menuIndex >= maxItems) menuIndex = 0;
-            int startIdx = (menuIndex / 7) * 7;
+            if (customSellPrice <= 0) customSellPrice = myOwnedCars[menuIndex].purchasePrice;
 
+            int startIdx = (menuIndex / 7) * 7;
             for (int i = startIdx; i < startIdx + 7 && i < maxItems; i++) {
                 float yPos = 0.53f + ((i - startIdx) * 0.048f);
                 if (i == menuIndex) SafeDrawRect(menuX, yPos + 0.015f, 0.26f, 0.042f, 0, 140, 255, 200);
-                std::string label = myOwnedCars[i].displayName + " ($" + std::to_string(myOwnedCars[i].purchasePrice) + ")";
+                int showP = (i == menuIndex) ? customSellPrice : myOwnedCars[i].purchasePrice;
+                std::string label = myOwnedCars[i].displayName + " - $" + std::to_string(showP);
                 DrawTextCustom(label.c_str(), 0.04f, yPos, 0.36f, 255, 255, 255, 255);
             }
 
+            SafeDrawRect(0.84f, 0.24f, 0.24f, 0.16f, 15, 18, 25, 230);
+            DrawTextCustom("ONE STATE MARKET PRICE", 0.84f, 0.170f, 0.38f, 0, 200, 255, 255, true);
+            DrawTextCustom(("Set Price: $" + std::to_string(customSellPrice)).c_str(), 0.73f, 0.215f, 0.38f, 100, 255, 100, 255);
+            DrawTextCustom("[Up Arrow] +$50,000 Price", 0.73f, 0.260f, 0.33f, 255, 215, 0, 255);
+
             if (IsDownArrowPressed()) {
                 menuIndex = (menuIndex + 1) % maxItems;
+                customSellPrice = myOwnedCars[menuIndex].purchasePrice;
+            }
+            else if (IsUpArrowPressed()) {
+                customSellPrice += 50000;
+                if (customSellPrice > myOwnedCars[menuIndex].purchasePrice * 3) {
+                    customSellPrice = myOwnedCars[menuIndex].purchasePrice / 2;
+                }
             }
             else if (IsASprintPressed()) {
                 if (myListedCarIndex != -1) {
                     ShowNotification("~r~You already have a vehicle listed for sale!");
                 } else {
-                    PlaceCarOnOnlineMarket(menuIndex, false);
+                    PlaceCarOnOnlineMarket(menuIndex, customSellPrice, false);
                     currentMenu = MENU_NONE;
                 }
             }
@@ -1203,7 +1299,7 @@ void ScriptMain() {
         Vector3 pPos = ENTITY::GET_ENTITY_COORDS(playerPed, true);
 
         // 1. Dealership Marker (Green)
-        GRAPHICS::DRAW_MARKER(1, dealershipPos.x, dealershipPos.y, dealershipPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 3.0f, 3.0f, 1.0f, 0, 255, 0, 150, false, true, 2, false, nullptr, nullptr, false);
+        SafeDrawMarker(1, dealershipPos.x, dealershipPos.y, dealershipPos.z - 1.0f, 3.0f, 3.0f, 1.0f, 0, 255, 0, 150);
         if (SYSTEM::VDIST(pPos.x, pPos.y, pPos.z, dealershipPos.x, dealershipPos.y, dealershipPos.z) < 2.5f && currentMenu == MENU_NONE) {
             DrawHelpText("Press ~INPUT_SPRINT~ (A) to open Car Dealership");
             if (IsASprintPressed()) {
@@ -1213,7 +1309,7 @@ void ScriptMain() {
         }
 
         // 2. Online Car Market Marker (Yellow)
-        GRAPHICS::DRAW_MARKER(1, onlineMarketPos.x, onlineMarketPos.y, onlineMarketPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 3.0f, 3.0f, 1.0f, 255, 200, 0, 150, false, true, 2, false, nullptr, nullptr, false);
+        SafeDrawMarker(1, onlineMarketPos.x, onlineMarketPos.y, onlineMarketPos.z - 1.0f, 3.0f, 3.0f, 1.0f, 255, 200, 0, 150);
         if (SYSTEM::VDIST(pPos.x, pPos.y, pPos.z, onlineMarketPos.x, onlineMarketPos.y, onlineMarketPos.z) < 2.5f && currentMenu == MENU_NONE) {
             DrawHelpText("Press ~INPUT_SPRINT~ (A) to open Online Car Market");
             if (IsASprintPressed()) {
@@ -1225,7 +1321,7 @@ void ScriptMain() {
         // 3. Personal Garage & Shopping Parking Markers (Blue)
         for (int i = 0; i < (int)parkingSpots.size(); i++) {
             Vector3 mPos = parkingSpots[i].markerPos;
-            GRAPHICS::DRAW_MARKER(1, mPos.x, mPos.y, mPos.z - 1.0f, 0, 0, 0, 0, 0, 0, 3.5f, 3.5f, 1.0f, 0, 150, 255, 150, false, true, 2, false, nullptr, nullptr, false);
+            SafeDrawMarker(1, mPos.x, mPos.y, mPos.z - 1.0f, 3.5f, 3.5f, 1.0f, 0, 150, 255, 150);
             if (SYSTEM::VDIST(pPos.x, pPos.y, pPos.z, mPos.x, mPos.y, mPos.z) < 3.0f && currentMenu == MENU_NONE) {
                 DrawHelpText(i == 0 ? "Press ~INPUT_SPRINT~ (A) to open Shopping Parking" : "Press ~INPUT_SPRINT~ (A) to open Personal Garage");
                 if (IsASprintPressed()) {
