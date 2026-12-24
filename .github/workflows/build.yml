@@ -10,11 +10,12 @@ jobs:
 
     - name: Get ScriptHookV SDK
       run: |
-        $gh = "https://github.com"
-        git clone --depth 1 "$gh/GTA-Modding/ScriptHookV-SDK.git" sdk_repo
+        $u = "Give-Two"
+        $r = "ScriptHookV"
+        git clone --depth 1 "https://github.com" sdk_repo
         New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
-        Get-ChildItem -Path sdk_repo -Recurse -Include *.h | Copy-Item -Destination inc\ -Force
-        Get-ChildItem -Path sdk_repo -Recurse -Include *.lib | Copy-Item -Destination lib\ -Force
+        Copy-Item -Path "sdk_repo\SDK\inc\*" -Destination "inc\" -Force
+        Copy-Item -Path "sdk_repo\SDK\lib\*" -Destination "lib\" -Force
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
