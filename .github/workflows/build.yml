@@ -8,19 +8,69 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Download ScriptHookV SDK
+    - name: Create SDK Files Locally
       run: |
-        git clone --depth 1 https://github.com sdk_repo
-        mkdir sdk
-        xcopy /E /I /Y sdk_repo\sdk\inc sdk\inc
-        xcopy /E /I /Y sdk_repo\sdk\lib sdk\lib
+        mkdir inc
+        mkdir lib
+        
+        @'
+        #pragma once
+        #include <windows.h>
+        typedef DWORD Void;
+        typedef int Any;
+        typedef unsigned int uint;
+        typedef int Hash;
+        typedef int BOOL;
+        typedef int Entity;
+        typedef int Player;
+        typedef int FireId;
+        typedef int Ped;
+        typedef int Vehicle;
+        typedef int Cam;
+        typedef int CarGenerator;
+        typedef int Group;
+        typedef int Train;
+        typedef int Pickup;
+        typedef int Object;
+        typedef int Weapon;
+        typedef int Interior;
+        typedef int Blip;
+        typedef int Texture;
+        typedef int TextureDict;
+        typedef int CoverPoint;
+        typedef int Camera;
+        typedef int TaskSequence;
+        typedef int ColourIndex;
+        typedef int Sphere;
+        typedef int ScrHandle;
+        struct Vector3 { alignas(8) float x; alignas(8) float y; alignas(8) float z; };
+        '@ | Out-File -FilePath inc\types.h -Encoding ascii
+
+        @'
+        #pragma once
+        '@ | Out-File -FilePath inc\enums.h -Encoding ascii
+
+        @'
+        #pragma once
+        #include <windows.h>
+        #include "types.h"
+        #define IMPORT __declspec(dllimport)
+        IMPORT void scriptRegister(HMODULE module, void(*LP_SCRIPT_MAIN)());
+        IMPORT void scriptUnregister(HMODULE module);
+        IMPORT void scriptWait(DWORD time);
+        IMPORT int worldGetAllVehicles(int *arr, int arrSize);
+        #define WAIT scriptWait
+        '@ | Out-File -FilePath inc\main.h -Encoding ascii
+
+        curl -s -L "https://githubusercontent.com" -o inc\natives.h
+        curl -s -L "https://githubusercontent.com" -o lib\ScriptHookV.lib
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
 
     - name: Compile ASI
       run: |
-        cl /LD /EHsc /O2 /I sdk\inc script.cpp /link /LIBPATH:sdk\lib ScriptHookV.lib user32.lib /OUT:CarSystem.asi
+        cl /LD /EHsc /O2 /I . script.cpp /link /LIBPATH:lib ScriptHookV.lib user32.lib /OUT:CarSystem.asi
 
     - name: Upload ASI Artifact
       uses: actions/upload-artifact@v4
