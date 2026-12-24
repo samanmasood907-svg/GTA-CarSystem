@@ -632,7 +632,7 @@ Vehicle SpawnCarClean(const char* modelName, Vector3 pos, float heading, const C
     }
     return 0;
 }
-void UpdateDealershipPreview(const std::string& modelName) {
+void UpdateDealershipPreview(const std::string& modelName) { return;
     if (modelName == lastPreviewModel && ENTITY::DOES_ENTITY_EXIST(previewVeh)) {
         float h = ENTITY::GET_ENTITY_HEADING(previewVeh);
         ENTITY::SET_ENTITY_HEADING(previewVeh, h + 0.8f);
@@ -979,11 +979,8 @@ void DrawFiveMStyleUI() {
                 DrawTextCustom(label.c_str(), 0.04f, yPos, 0.35f, 255, 255, 255, 255);
             }
 
-            Hash mHash = GAMEPLAY::GET_HASH_KEY((char*)selCar.modelName.c_str());
-            int spd = (int)(SafeGetModelMaxSpeed(mHash) * 2.23694f);
-            if (spd <= 0) spd = 140;
-            int acc = (int)(SafeGetModelAcceleration(mHash) * 100.0f);
-            if (acc <= 0) acc = 70;
+            int spd = (selectedCategory == 0) ? 195 : (selectedCategory == 1 ? 165 : (selectedCategory == 2 ? 135 : 145));
+            int acc = (selectedCategory == 0) ? 92 : (selectedCategory == 1 ? 80 : (selectedCategory == 2 ? 68 : 74));
 
             SafeDrawRect(0.84f, 0.26f, 0.22f, 0.23f, 15, 18, 25, 230);
             DrawTextCustom(selCar.name.c_str(), 0.84f, 0.155f, 0.44f, 0, 200, 255, 255, true);
