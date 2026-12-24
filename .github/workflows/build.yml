@@ -8,20 +8,21 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    - name: Get ScriptHookV SDK
+    - name: Get ScriptHookV SDK & Build Lib
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         gh repo clone Give-Two/ScriptHookV sdk_repo -- --depth=1
         New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
         Get-ChildItem -Path sdk_repo -Recurse -Filter "*.h" | Copy-Item -Destination "inc\" -Force
-        Get-ChildItem -Path sdk_repo -Recurse -Filter "*.lib" | Copy-Item -Destination "lib\" -Force
+        "EXPORTS`nscriptRegister`nscriptUnregister`nscriptWait`nnativeInit`nnativePush64`nnativeCall`nworldGetAllVehicles" | Out-File -FilePath ScriptHookV.def -Encoding ascii
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
 
     - name: Compile ASI
       run: |
+        lib /def:ScriptHookV.def /out:lib\ScriptHookV.lib /machine:x64
         cl /LD /EHsc /O2 /I . script.cpp /link /LIBPATH:lib ScriptHookV.lib user32.lib /OUT:CarSystem.asi
 
     - name: Upload ASI Artifact
