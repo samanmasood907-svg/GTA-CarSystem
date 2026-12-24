@@ -14,8 +14,8 @@ jobs:
       run: |
         gh repo clone Give-Two/ScriptHookV sdk_repo -- --depth=1
         New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
-        Copy-Item -Path "sdk_repo\SDK\inc\*" -Destination "inc\" -Force
-        Copy-Item -Path "sdk_repo\SDK\lib\*" -Destination "lib\" -Force
+        Get-ChildItem -Path sdk_repo -Recurse -Filter "*.h" | Copy-Item -Destination "inc\" -Force
+        Get-ChildItem -Path sdk_repo -Recurse -Filter "*.lib" | Copy-Item -Destination "lib\" -Force
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
