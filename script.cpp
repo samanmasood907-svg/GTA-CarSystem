@@ -328,7 +328,7 @@ Vehicle SpawnCarClean(const char* modelName, Vector3 pos, float heading) {
             timeout++;
         }
         if (STREAMING::HAS_MODEL_LOADED(model)) {
-            GAMEPLAY::CLEAR_AREA_OF_VEHICLES(pos.x, pos.y, pos.z, 4.5f, false, false, false, false, false);
+            GAMEPLAY::CLEAR_AREA_OF_VEHICLES(pos.x, pos.y, pos.z, 4.5f, false, false, false, false, false, false);
             Vehicle veh = SafeCreateVehicle(model, pos.x, pos.y, pos.z + 0.3f, heading);
             ENTITY::SET_ENTITY_AS_MISSION_ENTITY(veh, true, true);
             SafeSetVehicleOnGround(veh);
