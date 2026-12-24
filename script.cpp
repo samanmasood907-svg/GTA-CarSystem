@@ -69,6 +69,11 @@ void RequestControlOfEntity(Entity ent) {
         tries++;
     }
 }
+float SafeGetModelMaxSpeed(Hash model) {
+    nativeInit(0x53AF99BAA671CA47);
+    nativePush(model);
+    return *reinterpret_cast<float*>(nativeCall());
+}
 // ==================== DATA STRUCTURES ====================
 struct CarData {
     std::string name;
@@ -563,7 +568,7 @@ Vehicle SpawnCarClean(const char* modelName, Vector3 pos, float heading, const C
             if (clearRadius) {
                 GAMEPLAY::CLEAR_AREA_OF_VEHICLES(pos.x, pos.y, pos.z, 3.8f, false, false, false, false, false, false);
             }
-            Vehicle veh = VEHICLE::CREATE_VEHICLE(model, pos.x, pos.y, pos.z + 0.35f, heading, isNetworked, true);
+            Vehicle veh = VEHICLE::CREATE_VEHICLE(model, pos.x, pos.y, pos.z + 0.35f, heading, isNetworked, true, false);
             if (ENTITY::DOES_ENTITY_EXIST(veh)) {
                 ENTITY::SET_ENTITY_AS_MISSION_ENTITY(veh, true, true);
                 if (isNetworked) {
@@ -741,7 +746,7 @@ void ScanOnlineMarketCars() {
                         if (val > 0) price = val * 10000;
                     } catch (...) {}
 
-                    int speedMPH = (int)(VEHICLE::GET_VEHICLE_MODEL_ESTIMATED_MAX_SPEED(model) * 2.23694f);
+                    int speedMPH = (int)(SafeGetModelMaxSpeed(model) * 2.23694f);
                     if (speedMPH <= 0) speedMPH = 135;
                     int accelPct = (int)(VEHICLE::GET_VEHICLE_MODEL_ACCELERATION(model) * 100.0f);
                     if (accelPct <= 0) accelPct = 65;
@@ -894,7 +899,7 @@ void DrawFiveMStyleUI() {
             }
 
             Hash mHash = GAMEPLAY::GET_HASH_KEY((char*)selCar.modelName.c_str());
-            int spd = (int)(VEHICLE::GET_VEHICLE_MODEL_ESTIMATED_MAX_SPEED(mHash) * 2.23694f);
+            int spd = (int)(SafeGetModelMaxSpeed(mHash) * 2.23694f);
             if (spd <= 0) spd = 140;
             int acc = (int)(VEHICLE::GET_VEHICLE_MODEL_ACCELERATION(mHash) * 100.0f);
             if (acc <= 0) acc = 70;
