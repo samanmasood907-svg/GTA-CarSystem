@@ -15,7 +15,17 @@ jobs:
         gh repo clone Give-Two/ScriptHookV sdk_repo -- --depth=1
         New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
         Get-ChildItem -Path sdk_repo -Recurse -Filter "*.h" | Copy-Item -Destination "inc\" -Force
-        "EXPORTS`nscriptRegister`nscriptUnregister`nscriptWait`nnativeInit`nnativePush64`nnativeCall`nworldGetAllVehicles" | Out-File -FilePath ScriptHookV.def -Encoding ascii
+        @"
+        LIBRARY ScriptHookV
+        EXPORTS
+        ?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z
+        ?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z
+        ?scriptWait@@YAXK@Z
+        ?nativeInit@@YAX_K@Z
+        ?nativePush64@@YAX_K@Z
+        ?nativeCall@@YAPEA_KXZ
+        ?worldGetAllVehicles@@YAHPEAHH@Z
+        "@ | Out-File -FilePath ScriptHookV.def -Encoding ascii
 
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
