@@ -8,6 +8,42 @@
 #include <sstream>
 #include <cmath>
 
+void SafeAddTextComponent(const char* text) {
+    nativeInit(0x6C188BE134E074AA);
+    nativePush(text);
+    nativeCall();
+}
+
+void SafeDrawSprite(const char* dict, const char* name, float x, float y, float w, float h, float rot, int r, int g, int b, int a) {
+    nativeInit(0xE7FFAE5EBF23D890);
+    nativePush(dict);
+    nativePush(name);
+    nativePush(x);
+    nativePush(y);
+    nativePush(w);
+    nativePush(h);
+    nativePush(rot);
+    nativePush(r);
+    nativePush(g);
+    nativePush(b);
+    nativePush(a);
+    nativePush(0);
+    nativeCall();
+}
+
+bool SafeIsEntityDead(Entity ent) {
+    nativeInit(0x5F9532F3B5CC2551);
+    nativePush(ent);
+    nativePush(0);
+    return *reinterpret_cast<BOOL*>(nativeCall()) != 0;
+}
+
+float SafeGetModelMaxSpeed(Hash model) {
+    nativeInit(0xF417C2502FFFED43);
+    nativePush(model);
+    return *reinterpret_cast<float*>(nativeCall());
+}
+
 struct CarData {
     std::string name;
     std::string modelName;
@@ -129,15 +165,27 @@ void LoadOwnedCars() {
 }
 
 void ShowNotification(const char* text) {
-    UI::_SET_NOTIFICATION_TEXT_ENTRY("STRING");
-    UI::_ADD_TEXT_COMPONENT_STRING((char*)text);
-    UI::_DRAW_NOTIFICATION(false, false);
+    nativeInit(0x202709F4C58A0424);
+    nativePush("STRING");
+    nativeCall();
+    SafeAddTextComponent(text);
+    nativeInit(0x2ED7843F8F801023);
+    nativePush(0);
+    nativePush(0);
+    nativeCall();
 }
 
 void DrawHelpText(const char* text) {
-    UI::_SET_TEXT_COMPONENT_FORMAT("STRING");
-    UI::_ADD_TEXT_COMPONENT_STRING((char*)text);
-    UI::_DISPLAY_HELP_TEXT_FROM_STRING_LABEL(0, 0, 1, -1);
+    nativeInit(0x8509B634FBE7DA11);
+    nativePush("STRING");
+    nativeCall();
+    SafeAddTextComponent(text);
+    nativeInit(0x238FFE5C7B0498A6);
+    nativePush(0);
+    nativePush(0);
+    nativePush(1);
+    nativePush(-1);
+    nativeCall();
 }
 
 void DrawRectCustom(float x, float y, float w, float h, int r, int g, int b, int a) {
@@ -150,9 +198,14 @@ void DrawTextCustom(const char* text, float x, float y, float scale, int r, int 
     UI::SET_TEXT_COLOUR(r, g, b, a);
     UI::SET_TEXT_CENTRE(center);
     UI::SET_TEXT_DROPSHADOW(1, 0, 0, 0, 255);
-    UI::_SET_TEXT_ENTRY("STRING");
-    UI::_ADD_TEXT_COMPONENT_STRING((char*)text);
-    UI::_DRAW_TEXT(x, y);
+    nativeInit(0x25FBB336DF1804CB);
+    nativePush("STRING");
+    nativeCall();
+    SafeAddTextComponent(text);
+    nativeInit(0xCD015E5BB0D96A57);
+    nativePush(x);
+    nativePush(y);
+    nativeCall();
 }
 
 void ScanOnlineMarketCars() {
@@ -179,7 +232,7 @@ void ScanOnlineMarketCars() {
                         if (val > 0) price = val * 100000;
                     } catch (...) {}
 
-                    float speed = VEHICLE::_GET_VEHICLE_MODEL_MAX_SPEED(model) * 2.23694f;
+                    float speed = SafeGetModelMaxSpeed(model) * 2.23694f;
                     float accel = VEHICLE::GET_VEHICLE_MODEL_ACCELERATION(model) * 100.0f;
                     float brake = VEHICLE::GET_VEHICLE_MODEL_MAX_BRAKING(model) * 50.0f;
 
@@ -215,7 +268,7 @@ void SetupBlips() {
     UI::SET_BLIP_COLOUR(dealerBlip, 2);
     UI::SET_BLIP_AS_SHORT_RANGE(dealerBlip, true);
     UI::BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING");
-    UI::_ADD_TEXT_COMPONENT_STRING("Car Dealership");
+    SafeAddTextComponent("Car Dealership");
     UI::END_TEXT_COMMAND_SET_BLIP_NAME(dealerBlip);
 
     Blip onlineBlip = UI::ADD_BLIP_FOR_COORD(onlineMarketPos.x, onlineMarketPos.y, onlineMarketPos.z);
@@ -223,7 +276,7 @@ void SetupBlips() {
     UI::SET_BLIP_COLOUR(onlineBlip, 5);
     UI::SET_BLIP_AS_SHORT_RANGE(onlineBlip, true);
     UI::BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING");
-    UI::_ADD_TEXT_COMPONENT_STRING("Online Car Market");
+    SafeAddTextComponent("Online Car Market");
     UI::END_TEXT_COMMAND_SET_BLIP_NAME(onlineBlip);
 
     for (const auto& spot : parkingSpots) {
@@ -232,17 +285,17 @@ void SetupBlips() {
         UI::SET_BLIP_COLOUR(pBlip, 3);
         UI::SET_BLIP_AS_SHORT_RANGE(pBlip, true);
         UI::BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING");
-        UI::_ADD_TEXT_COMPONENT_STRING("Personal Parking");
+        SafeAddTextComponent("Personal Parking");
         UI::END_TEXT_COMMAND_SET_BLIP_NAME(pBlip);
     }
 }
 void DrawFiveMStyleUI() {
     if (currentMenu == MENU_NONE) return;
 
-    CONTROLS::DISABLE_CONTROL_ACTION(0, 21, true);  // Sprint (A)
-    CONTROLS::DISABLE_CONTROL_ACTION(0, 22, true);  // Jump (X)
-    CONTROLS::DISABLE_CONTROL_ACTION(0, 173, true); // Down
-    CONTROLS::DISABLE_CONTROL_ACTION(0, 172, true); // Up
+    CONTROLS::DISABLE_CONTROL_ACTION(0, 21, true);
+    CONTROLS::DISABLE_CONTROL_ACTION(0, 22, true);
+    CONTROLS::DISABLE_CONTROL_ACTION(0, 173, true);
+    CONTROLS::DISABLE_CONTROL_ACTION(0, 172, true);
 
     DrawRectCustom(0.18f, 0.35f, 0.28f, 0.55f, 15, 15, 20, 230);
     DrawRectCustom(0.18f, 0.10f, 0.28f, 0.06f, 0, 150, 255, 255);
@@ -268,7 +321,7 @@ void DrawFiveMStyleUI() {
         DrawRectCustom(0.45f, 0.28f, 0.22f, 0.35f, 20, 20, 25, 235);
         GRAPHICS::REQUEST_STREAMED_TEXTURE_DICT((char*)selCar.txd.c_str(), false);
         if (GRAPHICS::HAS_STREAMED_TEXTURE_DICT_LOADED((char*)selCar.txd.c_str())) {
-            GRAPHICS::DRAW_SPRITE((char*)selCar.txd.c_str(), (char*)selCar.txn.c_str(), 0.45f, 0.21f, 0.20f, 0.16f, 0.0f, 255, 255, 255, 255);
+            SafeDrawSprite(selCar.txd.c_str(), selCar.txn.c_str(), 0.45f, 0.21f, 0.20f, 0.16f, 0.0f, 255, 255, 255, 255);
         }
         DrawTextCustom(selCar.name.c_str(), 0.45f, 0.31f, 0.48f, 255, 255, 255, 255, true);
         std::string pStr = "Price: $" + std::to_string(selCar.price);
@@ -309,7 +362,7 @@ void DrawFiveMStyleUI() {
                 OwnedCar& chosen = myOwnedCars[menuIndex];
                 bool canSpawn = true;
                 if (ENTITY::DOES_ENTITY_EXIST(currentActivePersonalVeh)) {
-                    bool isDead = ENTITY::IS_ENTITY_DEAD(currentActivePersonalVeh) || !VEHICLE::IS_VEHICLE_DRIVEABLE(currentActivePersonalVeh, false);
+                    bool isDead = SafeIsEntityDead(currentActivePersonalVeh) || !VEHICLE::IS_VEHICLE_DRIVEABLE(currentActivePersonalVeh, false);
                     Vector3 vPos = ENTITY::GET_ENTITY_COORDS(currentActivePersonalVeh, true);
                     Vector3 pPos = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), true);
                     float dist = SYSTEM::VDIST(vPos.x, vPos.y, vPos.z, pPos.x, pPos.y, pPos.z);
