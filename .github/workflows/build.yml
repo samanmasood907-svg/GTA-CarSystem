@@ -9,10 +9,10 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Get ScriptHookV SDK
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        $u = "Give-Two"
-        $r = "ScriptHookV"
-        git clone --depth 1 "https://github.com" sdk_repo
+        gh repo clone Give-Two/ScriptHookV sdk_repo -- --depth=1
         New-Item -ItemType Directory -Force -Path inc, lib | Out-Null
         Copy-Item -Path "sdk_repo\SDK\inc\*" -Destination "inc\" -Force
         Copy-Item -Path "sdk_repo\SDK\lib\*" -Destination "lib\" -Force
